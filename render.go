@@ -11,7 +11,7 @@ import (
 
 const (
 	defaultCampdPath         = "/mnt/sandcamp/bin/campd"
-	defaultOverlayDevicePath = "/dev/vdb"
+	defaultOverlayDevicePath = "auto"
 	runtimeSpecVersion       = 3
 )
 

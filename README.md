@@ -199,7 +199,7 @@ campd 的 `/ready` 是动态聚合状态。任一 Service 退出或探针达到�
 
 ## RootFS 与用户
 
-Sidecar Image Volume 是 immutable OverlayFS lowerdir。`sandrun` 使用 AGS 提供的 ext4
+Sidecar Image Volume 是 immutable OverlayFS lowerdir。`sandrun` 使用 AGS 提供的 ext4/XFS
 设备承载独立 upperdir/workdir，完成挂载后执行 `pivot_root`；普通镜像路径具有
 Copy-on-Write 语义，而 lowerdir 不变。
 
@@ -231,7 +231,8 @@ Image Volume 不会自动应用 OCI `Entrypoint`、`Cmd`、`Env`、`WorkingDir`�
 原有读写权限，但不授予额外 Capability。Docker Data Root 可通过
 `DiskMounts: []string{"/var/lib/docker"}` 直接使用 Sidecar Overlay Device 上的独立
 ext4/XFS 目录，避免在 Sidecar OverlayFS 上再次使用 `overlay2`。Overlay Device 默认
-是 `/dev/vdb`，业务系统盘位于其他设备时可通过 `Process.OverlayDevice` 覆盖；若需要
+为 `"auto"`，由 `sandrun` 在运行时自动发现当前业务系统盘并识别 `ext4`/`xfs`，也
+可通过 `Process.OverlayDevice` 显式覆盖；若需要
 外部持久化或共享，再通过 `Process.Mounts` 绑定 AGS/Cube 提供的 StorageMount。
 
 ## 当前边界
