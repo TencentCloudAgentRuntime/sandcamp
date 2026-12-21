@@ -75,7 +75,7 @@ runtime declaration 是 Go SDK 与 campd 之间的 wire 协议，不是第二套
 }
 ```
 
-Go SDK 默认使用 `"auto"`，由 `sandrun` 在运行时从当前业务容器的挂载信息自动发现
+Go SDK 默认使用 `"/dev/vdb"`。升级 Runtime 后可显式设置 `"auto"`，由 `sandrun` 在运行时从当前业务容器的挂载信息自动发现
 业务 sandbox 系统盘及其文件系统类型（`ext4`/`xfs`）；`Process.OverlayDevice` 仍可
 在需要时覆盖为显式块设备路径。
 
@@ -184,7 +184,7 @@ Image Volume 提供只读 OCI 文件树，但不会自动应用镜像 Config，�
 
 1. 在切换 Namespace 前校验 rootfs、设备、Bind 与命令；
 2. 创建独立 Mount Namespace，并把挂载传播设为 Private；
-3. 将配置的 Overlay Device（默认 `"auto"`，运行时自动发现业务系统盘并识别 `ext4`/`xfs`）挂到不会遮住 Image Volume 的运行时路径；
+3. 将配置的 Overlay Device（本例显式设置 `"auto"`，运行时自动发现业务系统盘并识别 `ext4`/`xfs`）挂到不会遮住 Image Volume 的运行时路径；
 4. 以 Sidecar Image Volume 为 lowerdir 创建 OverlayFS；
 5. 应用显式 Bind/tmpfs 和标准运行时挂载；
 6. 执行 `pivot_root`，断开旧 RootFS；

@@ -241,8 +241,8 @@ func TestRenderStartEncodesExplicitOverlayDevice(t *testing.T) {
 		t.Fatal(err)
 	}
 	defaultDecoded, _ := decodeRuntimeSpec(t, defaultCfg)
-	if got := defaultDecoded.Sidecars[0].OverlayDevice; got != "auto" {
-		t.Fatalf("default overlay device = %q, want auto", got)
+	if got := defaultDecoded.Sidecars[0].OverlayDevice; got != "/dev/vdb" {
+		t.Fatalf("default overlay device = %q, want /dev/vdb", got)
 	}
 }
 

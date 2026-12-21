@@ -204,9 +204,8 @@ Command: []string{"/bin/sh", "-c", "exec /app/server --port 8080"}
 ### `OverlayDevice`
 
 `OverlayDevice` 仅适用于 Sidecar，用于 Sidecar 可写 Overlay upper/work 和
-`DiskMounts`。默认值为 `"auto"`，由 `sandrun` 在启动时根据当前业务容器的
-`/proc/self/mountinfo`（优先解析根挂载 OverlayFS `upperdir` 或直接挂载的块设备，
-其次在 `/sys/block/vd*` 中匹配唯一可写 `ext4`/`xfs` 块设备）自动发现业务系统盘，
+`DiskMounts`。默认值为 `"/dev/vdb"`。先升级 Runtime，再显式设置 `Process.OverlayDevice = "auto"`，由 `sandrun` 在启动时根据当前业务容器的
+`/proc/self/mountinfo`（解析根挂载 OverlayFS `upperdir` 或直接挂载的块设备）自动发现业务系统盘，
 并自动识别 `ext4`/`xfs` 文件系统类型，无需随 Image Volume、平台 Sidecar、Agent CBS
 或日志采集开关变化手动调整盘符。
 

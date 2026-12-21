@@ -306,7 +306,8 @@ fn prepare_overlay_base(device: Option<&Path>) -> Result<PathBuf, RuntimeError> 
     let Some(device) = device else {
         return Ok(PathBuf::from(OVERLAY_BASE));
     };
-    let resolved_device = if device == Path::new(AUTO_OVERLAY_DEVICE) {
+    let auto_detect = device == Path::new(AUTO_OVERLAY_DEVICE);
+    let resolved_device = if auto_detect {
         discover_overlay_device()?
     } else {
         device.to_path_buf()
@@ -324,7 +325,16 @@ fn prepare_overlay_base(device: Option<&Path>) -> Result<PathBuf, RuntimeError> 
         });
     }
 
-    let filesystem = detect_block_filesystem(&device).unwrap_or("ext4");
+    let filesystem = match detect_block_filesystem(&device) {
+        Some(fs) => fs,
+        None if auto_detect => {
+            return Err(RuntimeError::InvalidMountTarget {
+                target: device,
+                reason: "cannot identify ext4/xfs on discovered system disk",
+            });
+        }
+        None => "ext4",
+    };
     let mountpoint = Path::new(OVERLAY_DEVICE_MOUNT);
     ensure_private_directory(mountpoint, "overlay_device_mountpoint_create_failed")?;
     mount_raw(
@@ -348,39 +358,29 @@ fn discover_overlay_device() -> Result<PathBuf, RuntimeError> {
             error,
         )
     })?;
-    if let Some(candidate) = overlay_device_from_mountinfo(&mountinfo)
-        && is_writable_block_device(&candidate)
-    {
-        return Ok(candidate);
-    }
+    select_overlay_device(&mountinfo, is_writable_block_device)
+}
 
-    let candidates = discover_writable_virtio_block_devices()?;
-    match candidates.as_slice() {
-        [only] => Ok(only.clone()),
-        [] => Err(RuntimeError::operation(
+fn select_overlay_device(
+    mountinfo: &str,
+    writable: impl FnOnce(&Path) -> bool,
+) -> Result<PathBuf, RuntimeError> {
+    // A writable data disk is never a substitute for a missing system disk.
+    let device = overlay_device_from_mountinfo(mountinfo).ok_or_else(|| {
+        RuntimeError::operation(
             "overlay_device_discover_failed",
             None,
-            io::Error::new(
-                io::ErrorKind::NotFound,
-                "could not find a writable ext4/xfs overlay block device",
-            ),
-        )),
-        multiple => Err(RuntimeError::operation(
+            io::Error::other("root mount is read-only or its backing device is unknown"),
+        )
+    })?;
+    if !writable(&device) {
+        return Err(RuntimeError::operation(
             "overlay_device_discover_failed",
-            None,
-            io::Error::new(
-                io::ErrorKind::InvalidInput,
-                format!(
-                    "multiple writable ext4/xfs block devices found ({}); set OverlayDevice explicitly",
-                    multiple
-                        .iter()
-                        .map(|path| path.display().to_string())
-                        .collect::<Vec<_>>()
-                        .join(", ")
-                ),
-            ),
-        )),
+            device,
+            io::Error::other("cannot verify writable system disk"),
+        ));
     }
+    Ok(device)
 }
 
 fn overlay_device_from_mountinfo(mountinfo: &str) -> Option<PathBuf> {
@@ -423,6 +423,12 @@ fn overlay_device_from_mountinfo(mountinfo: &str) -> Option<PathBuf> {
     }
 
     let (major_minor, mount_opts, fstype, source, super_opts) = root_entry?;
+    if [mount_opts, super_opts]
+        .iter()
+        .any(|opts| opts.split(',').any(|o| o == "ro"))
+    {
+        return None;
+    }
     if fstype == "overlay" {
         for option in super_opts.split(',') {
             let Some(upperdir) = option.strip_prefix("upperdir=") else {
@@ -433,10 +439,7 @@ fn overlay_device_from_mountinfo(mountinfo: &str) -> Option<PathBuf> {
             }
         }
     }
-    if matches!(fstype, "ext4" | "xfs")
-        && !mount_opts.split(',').any(|option| option == "ro")
-        && !super_opts.split(',').any(|option| option == "ro")
-    {
+    if matches!(fstype, "ext4" | "xfs") {
         if source.starts_with("/dev/") && source != "/dev/root" && Path::new(source).exists() {
             return Some(PathBuf::from(source));
         }
@@ -480,61 +483,11 @@ fn is_writable_block_device(path: &Path) -> bool {
     if !metadata.file_type().is_block_device() {
         return false;
     }
-    if let Some(name) = canonical.file_name().and_then(|value| value.to_str()) {
-        let ro_path = Path::new("/sys/class/block").join(name).join("ro");
-        if let Ok(ro) = fs::read_to_string(&ro_path)
-            && ro.trim() == "1"
-        {
-            return false;
-        }
-    }
-    true
-}
-
-fn discover_writable_virtio_block_devices() -> Result<Vec<PathBuf>, RuntimeError> {
-    let entries = fs::read_dir("/sys/block").map_err(|error| {
-        RuntimeError::operation(
-            "overlay_device_discover_failed",
-            PathBuf::from("/sys/block"),
-            error,
-        )
-    })?;
-    let mut names = Vec::new();
-    for entry in entries {
-        let Ok(entry) = entry else {
-            continue;
-        };
-        let name = entry.file_name();
-        let Some(name_str) = name.to_str() else {
-            continue;
-        };
-        if !name_str.starts_with("vd") {
-            continue;
-        }
-        names.push(name_str.to_owned());
-    }
-    names.sort();
-
-    let mut candidates = Vec::new();
-    for name in names {
-        let ro_path = Path::new("/sys/block").join(&name).join("ro");
-        if let Ok(ro) = fs::read_to_string(&ro_path)
-            && ro.trim() == "1"
-        {
-            continue;
-        }
-        let device = Path::new("/dev").join(&name);
-        let Ok(metadata) = fs::metadata(&device) else {
-            continue;
-        };
-        if !metadata.file_type().is_block_device() {
-            continue;
-        }
-        if detect_block_filesystem(&device).is_some() {
-            candidates.push(device);
-        }
-    }
-    Ok(candidates)
+    let Some(name) = canonical.file_name() else {
+        return false;
+    };
+    fs::read_to_string(Path::new("/sys/class/block").join(name).join("ro"))
+        .is_ok_and(|ro| ro.trim() == "0")
 }
 
 fn detect_block_filesystem(device: &Path) -> Option<&'static str> {
@@ -1901,6 +1854,25 @@ app:x:65532:65530:Application:/home/app:/bin/sh
         assert_eq!(blk_cube_device_name("/run/blk-cube//sandbox/upper"), None);
         assert_eq!(blk_cube_device_name("/run/blk-cube/../etc/passwd"), None);
         assert_eq!(blk_cube_device_name("/run/blk-cube/vd.a/upper"), None);
+    }
+
+    #[test]
+    fn auto_requires_a_writable_root_device() {
+        let root = "1 2 0:49 / / rw - overlay overlay rw,upperdir=/run/blk-cube/vdh/sandbox/upper";
+        let system = Path::new("/dev/vdh");
+        assert_eq!(
+            select_overlay_device(root, |p| p == system).unwrap(),
+            system
+        );
+        assert!(select_overlay_device(root, |p| p == Path::new("/dev/vdj")).is_err());
+        for invalid in [
+            root.replace("/ rw -", "/ ro -"),
+            root.replace("rw,upperdir", "ro,upperdir"),
+            root.replace("/run/blk-cube", "/unknown"),
+            String::new(),
+        ] {
+            assert!(select_overlay_device(&invalid, |_| true).is_err());
+        }
     }
 
     #[test]

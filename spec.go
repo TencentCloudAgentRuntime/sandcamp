@@ -73,8 +73,8 @@ type Process struct {
 	User    *ProcessUser
 	Expose  []int
 	// OverlayDevice is the block device used for the Sidecar writable overlay
-	// and DiskMounts. It defaults to "auto", letting sandrun discover the
-	// business container's writable system disk at runtime. Main processes
+	// and DiskMounts. The default is /dev/vdb for older runtimes. Set "auto"
+	// after upgrading campd and sandrun to discover the system disk. Main processes
 	// cannot configure it.
 	OverlayDevice string
 	// Mounts bind paths from the sandbox's main Mount Namespace into a
@@ -198,13 +198,13 @@ var standardSidecarMountTargets = [...]string{
 
 func validateSidecarMounts(process Process) error {
 	if process.OverlayDevice != "" &&
-		process.OverlayDevice != defaultOverlayDevicePath &&
+		process.OverlayDevice != "auto" &&
 		!validAbsolutePath(process.OverlayDevice) {
 		return fmt.Errorf(
 			"%w: sidecar process %s overlay device must be %q or a clean absolute path",
 			ErrInvalidSpec,
 			process.Name,
-			defaultOverlayDevicePath,
+			"auto",
 		)
 	}
 	targets := make([]string, 0, len(standardSidecarMountTargets)+len(process.Mounts)+len(process.DiskMounts))

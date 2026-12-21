@@ -231,7 +231,7 @@ Image Volume 不会自动应用 OCI `Entrypoint`、`Cmd`、`Env`、`WorkingDir`�
 原有读写权限，但不授予额外 Capability。Docker Data Root 可通过
 `DiskMounts: []string{"/var/lib/docker"}` 直接使用 Sidecar Overlay Device 上的独立
 ext4/XFS 目录，避免在 Sidecar OverlayFS 上再次使用 `overlay2`。Overlay Device 默认
-为 `"auto"`，由 `sandrun` 在运行时自动发现当前业务系统盘并识别 `ext4`/`xfs`，也
+为 `"/dev/vdb"`。先升级 Runtime，再显式设置 `Process.OverlayDevice = "auto"`，由 `sandrun` 在运行时自动发现当前业务系统盘并识别 `ext4`/`xfs`，也
 可通过 `Process.OverlayDevice` 显式覆盖；若需要
 外部持久化或共享，再通过 `Process.Mounts` 绑定 AGS/Cube 提供的 StorageMount。
 

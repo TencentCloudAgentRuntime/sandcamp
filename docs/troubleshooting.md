@@ -72,9 +72,8 @@ launcher 只能作为容器 PID 1 使用。不要从 Shell 或其他辅助进程
 
 ### `overlay_device_discover_failed`
 
-`--overlay-device auto` 未能从 `/proc/self/mountinfo` 或 `/sys/block/vd*` 唯一识别
-业务 sandbox 的可写 `ext4`/`xfs` 系统盘。确认沙箱内块设备与 `/proc/self/mountinfo`
-后，可通过 `Process.OverlayDevice` 显式指定目标块设备路径。
+`--overlay-device auto` 未能从 `/proc/self/mountinfo` 确认
+业务 sandbox 的可写 `ext4`/`xfs` 系统盘。检查根挂载是否只读、设备是否可见以及 `/sys/class/block/<设备名>/ro` 是否为 0。自动识别失败时不会尝试使用其他数据盘。
 
 ### `overlay_device_resolve_failed`
 

@@ -58,7 +58,7 @@ sandrun --rootfs /mnt/image-volumes/worker \
 ```
 
 `--overlay-device` 接受 `"auto"` 或当前业务 sandbox 的 `ext4`/`xfs` 系统盘路径；
-Go SDK 默认使用 `"auto"`，由 `sandrun` 在运行时自动发现当前业务容器系统盘并识别
+Go SDK 默认使用 `"/dev/vdb"`。升级 Runtime 后可显式设置 `"auto"`，由 `sandrun` 在运行时自动发现当前业务容器系统盘并识别
 `ext4`/`xfs`，也可以通过 `Process.OverlayDevice` 显式覆盖。sandrun 在自己的 Mount
 Namespace 中挂载该设备，用它承载 OverlayFS 的 `upperdir`、`workdir` 和私有
 DiskMount；不会把设备挂到 `/mnt`，因此不会遮住 Image Volume。
