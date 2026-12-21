@@ -586,6 +586,23 @@ mod tests {
     }
 
     #[test]
+    fn decodes_legacy_and_explicit_overlay_devices() {
+        for version in [2, 3] {
+            for device in [None, Some("/dev/vda"), Some("/dev/vdb"), Some("auto")] {
+                let mut spec = serde_json::json!({
+                    "version": version, "main": [],
+                    "sidecars": [{"name":"proxy","kind":"service","rootfs":"/mnt/proxy","command":["/bin/proxy"]}]
+                });
+                if let Some(value) = device {
+                    spec["sidecars"][0]["overlay_device"] = value.into();
+                }
+                let decoded = decode(&STANDARD.encode(spec.to_string())).unwrap();
+                assert_eq!(decoded.sidecars[0].overlay_device.as_deref(), device);
+            }
+        }
+    }
+
+    #[test]
     fn accepts_both_user_forms_for_main_and_sidecars() {
         let mut spec = valid_spec();
         spec.sidecars[0].user = Some(ProcessUser::Numeric(NumericUser {

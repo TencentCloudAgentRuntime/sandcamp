@@ -73,7 +73,13 @@ launcher 只能作为容器 PID 1 使用。不要从 Shell 或其他辅助进程
 ### `overlay_device_discover_failed`
 
 `--overlay-device auto` 未能从 `/proc/self/mountinfo` 确认
-业务 sandbox 的可写 `ext4`/`xfs` 系统盘。检查根挂载是否只读、设备是否可见以及 `/sys/class/block/<设备名>/ro` 是否为 0。自动识别失败时不会尝试使用其他数据盘。
+业务 sandbox 的可写 `ext4`/`xfs` 系统盘。检查根挂载是否只读、设备是否可见以及 `/sys/dev/block/<主设备号>:<次设备号>/ro` 是否为 0。自动识别失败时不会尝试使用其他数据盘。
+
+### 自动选盘时读取盘头失败
+
+- `overlay_device_open_failed` 表示设备打开失败，请检查设备节点和权限。
+- `overlay_device_read_failed` 表示读取失败，请结合系统错误码排查 I/O 错误或短读。
+- `overlay_device_filesystem_unsupported` 表示文件系统签名未知或冲突。
 
 ### `overlay_device_resolve_failed`
 
@@ -82,7 +88,7 @@ launcher 只能作为容器 PID 1 使用。不要从 Shell 或其他辅助进程
 
 ### `overlay device is not a block device`
 
-传入了普通文件或目录。该参数必须指向 `ext4`/`xfs` Block Device，或使用 `"auto"`。
+传入了普通文件或目录。显式路径必须指向 ext4 块设备，或使用 `"auto"`。
 
 ### `overlay_device_mount_failed`
 

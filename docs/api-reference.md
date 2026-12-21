@@ -215,7 +215,8 @@ Command: []string{"/bin/sh", "-c", "exec /app/server --port 8080"}
 OverlayDevice: "/dev/vdc"
 ```
 
-显式指定的设备必须是已由 AGS/Cube 提供为可挂载的 `ext4`/`xfs` 块设备。
+显式路径沿用原有的 ext4 挂载方式，不探测盘头。使用 XFS 系统盘时请选择 `auto`。
+回滚到不支持 `auto` 的 Runtime 前，请先恢复原设备配置并确认盘符与系统盘一致。
 
 ### `Mounts`
 
