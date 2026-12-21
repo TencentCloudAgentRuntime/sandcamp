@@ -61,7 +61,7 @@ runtime declaration 是 Go SDK 与 campd 之间的 wire 协议，不是第二套
     "name": "proxy",
     "kind": "service",
     "rootfs": "/mnt/sandcamp-sidecars/proxy",
-    "overlay_device": "/dev/vdb",
+    "overlay_device": "auto",
     "standard_mounts": true,
     "command": ["/opt/proxy/server"],
     "user": {"name": "app"}
@@ -75,9 +75,12 @@ runtime declaration 是 Go SDK 与 campd 之间的 wire 协议，不是第二套
 }
 ```
 
-Go SDK 默认使用 `/dev/vdb`；`Process.OverlayDevice` 可在业务 sandbox 系统盘位于
-其他设备时覆盖。设备号取决于 Cube 容器系统盘顺序，不应把默认值理解为 Cube 的固定
-全局槽位。
+Go SDK 默认使用 `"/dev/vdb"`。升级 Runtime 后可显式设置 `"auto"`，由 `sandrun` 在运行时从当前业务容器的挂载信息自动发现
+业务 sandbox 系统盘及其文件系统类型（`ext4`/`xfs`）；`Process.OverlayDevice` 仍可
+指定 ext4 系统盘路径，沿用原有挂载流程。
+
+自动发现优先匹配当前根目录的挂载 ID。无法读取 ID 时，仅接受唯一的根挂载。
+直接挂载时使用内核设备号和挂载类型。OverlayFS 通过 Cube 的 `upperdir` 定位可写盘，校验设备后读取文件系统签名。
 
 Go SDK 不再把 Sidecar 提前编译成一条 sandrun 命令。campd 根据结构化 Sidecar 字段
 构造：
@@ -85,7 +88,7 @@ Go SDK 不再把 Sidecar 提前编译成一条 sandrun 命令。campd 根据结�
 ```text
 /mnt/sandcamp/bin/sandrun
   --rootfs /mnt/sandcamp-sidecars/proxy
-  --overlay-device /dev/vdb
+  --overlay-device auto
   --overlay-id proxy
   --standard-mounts
   --workdir /opt/proxy
@@ -184,7 +187,7 @@ Image Volume 提供只读 OCI 文件树，但不会自动应用镜像 Config，�
 
 1. 在切换 Namespace 前校验 rootfs、设备、Bind 与命令；
 2. 创建独立 Mount Namespace，并把挂载传播设为 Private；
-3. 将配置的 Overlay Device（默认 `/dev/vdb`）挂到不会遮住 Image Volume 的运行时路径；
+3. 将配置的 Overlay Device（本例显式设置 `"auto"`，运行时自动发现业务系统盘并识别 `ext4`/`xfs`）挂到不会遮住 Image Volume 的运行时路径；
 4. 以 Sidecar Image Volume 为 lowerdir 创建 OverlayFS；
 5. 应用显式 Bind/tmpfs 和标准运行时挂载；
 6. 执行 `pivot_root`，断开旧 RootFS；

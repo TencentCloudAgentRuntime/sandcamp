@@ -40,7 +40,7 @@ Mount Namespace 和 `pivot_root` 用于保证依赖正确：可执行文件、Dy
 ```sh
 sandrun \
   --rootfs /mnt/image-volumes/fastapi \
-  --overlay-device /dev/vdb \
+  --overlay-device auto \
   --overlay-id fastapi \
   --workdir /opt/fastapi-proxy \
   --user app \
@@ -57,8 +57,9 @@ sandrun --rootfs /mnt/image-volumes/worker \
   --uid 65532 --gid 65532 -- /opt/worker/bin/worker
 ```
 
-`--overlay-device` 必须指向当前业务 sandbox 的 ext4/XFS 系统盘；Go SDK 默认使用
-`/dev/vdb`，也可以通过 `Process.OverlayDevice` 覆盖。sandrun 在自己的 Mount
+`--overlay-device` 接受 `"auto"` 或当前业务 sandbox 的 `ext4` 系统盘路径；
+Go SDK 默认使用 `"/dev/vdb"`。升级 Runtime 后可显式设置 `"auto"`，由 `sandrun` 在运行时自动发现当前业务容器系统盘并识别
+`ext4`/`xfs`，也可以通过 `Process.OverlayDevice` 显式覆盖。sandrun 在自己的 Mount
 Namespace 中挂载该设备，用它承载 OverlayFS 的 `upperdir`、`workdir` 和私有
 DiskMount；不会把设备挂到 `/mnt`，因此不会遮住 Image Volume。
 

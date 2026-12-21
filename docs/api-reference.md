@@ -204,15 +204,19 @@ Command: []string{"/bin/sh", "-c", "exec /app/server --port 8080"}
 ### `OverlayDevice`
 
 `OverlayDevice` 仅适用于 Sidecar，用于 Sidecar 可写 Overlay upper/work 和
-`DiskMounts`。默认值为 `/dev/vdb`；当 Cube 没有注入平台 Sidecar、业务容器系统盘
-位于其他设备时，可以显式覆盖：
+`DiskMounts`。默认值为 `"/dev/vdb"`。先升级 Runtime，再显式设置 `Process.OverlayDevice = "auto"`，由 `sandrun` 在启动时根据当前业务容器的
+`/proc/self/mountinfo`（解析根挂载 OverlayFS `upperdir` 或直接挂载的块设备）自动发现业务系统盘，
+并自动识别 `ext4`/`xfs` 文件系统类型，无需随 Image Volume、平台 Sidecar、Agent CBS
+或日志采集开关变化手动调整盘符。
+
+如需显式指定块设备，可以覆盖为规范化绝对路径：
 
 ```go
-OverlayDevice: "/dev/vda"
+OverlayDevice: "/dev/vdc"
 ```
 
-设备必须是规范化绝对路径，并且已由 AGS/Cube 提供为可挂载的块设备。Cube 中设备号
-由容器系统盘顺序决定，因此调用方应以业务 sandbox 系统盘为准，而不是根据容量猜测。
+显式路径沿用原有的 ext4 挂载方式，不探测盘头。使用 XFS 系统盘时请选择 `auto`。
+回滚到不支持 `auto` 的 Runtime 前，请先恢复原设备配置并确认盘符与系统盘一致。
 
 ### `Mounts`
 

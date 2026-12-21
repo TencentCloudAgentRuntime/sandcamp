@@ -13,7 +13,7 @@ Usage:
 
 Options:
   --rootfs PATH          Mounted OCI root filesystem
-  --overlay-device PATH  Mount an ext4 block device for OverlayFS upper/work
+  --overlay-device PATH  Mount an ext4/XFS block device (or \"auto\") for OverlayFS upper/work
   --overlay-id NAME      Stable writable-layer identity (required with device)
   --workdir PATH         Absolute working directory inside rootfs (default: /)
   --user NAME            User from the Sidecar rootfs /etc/passwd
@@ -33,6 +33,8 @@ environment, file descriptors, and capabilities are inherited. The mount
 namespace and root switch provide dependency correctness, not a security boundary.
 Missing bind sources are created as directories; targets match their sources.
 ";
+
+pub(crate) const AUTO_OVERLAY_DEVICE: &str = "auto";
 
 const STANDARD_TARGETS: [&str; 7] = [
     "/proc",
@@ -372,7 +374,9 @@ pub fn parse_args(arguments: impl IntoIterator<Item = OsString>) -> Result<Confi
 
     let rootfs = rootfs.ok_or(ConfigError::MissingOption("--rootfs"))?;
     validate_outer_path("rootfs", &rootfs)?;
-    if let Some(device) = &overlay_device {
+    if let Some(device) = &overlay_device
+        && device != Path::new(AUTO_OVERLAY_DEVICE)
+    {
         validate_outer_path("overlay device", device)?;
     }
     if let Some(id) = &overlay_id
@@ -644,6 +648,26 @@ mod tests {
             config.command,
             arguments(&["/bin/app", "argument with spaces"])
         );
+    }
+
+    #[test]
+    fn parses_auto_overlay_device() {
+        let config = parse_args(arguments(&[
+            "--rootfs",
+            "/images/app",
+            "--overlay-device",
+            "auto",
+            "--overlay-id",
+            "fastapi",
+            "--disk-mount",
+            "/var/lib/docker",
+            "--",
+            "/bin/app",
+        ]))
+        .unwrap();
+        assert_eq!(config.overlay_device, Some(PathBuf::from("auto")));
+        assert_eq!(config.overlay_id, Some(OsString::from("fastapi")));
+        assert_eq!(config.disk_mounts, vec![PathBuf::from("/var/lib/docker")]);
     }
 
     #[test]

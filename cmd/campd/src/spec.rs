@@ -192,10 +192,11 @@ pub fn validate(spec: &Spec) -> Result<(), SpecError> {
             )));
         }
         if let Some(device) = &process.overlay_device
+            && device != "auto"
             && !valid_path(device, false)
         {
             return Err(SpecError::new(format!(
-                "sidecar {} overlay device must be a clean absolute path",
+                "sidecar {} overlay device must be \"auto\" or a clean absolute path",
                 process.name
             )));
         }
@@ -578,6 +579,27 @@ mod tests {
         let mut legacy = valid_spec();
         legacy.version = LEGACY_RUNTIME_SPEC_VERSION;
         assert_eq!(validate(&legacy), Ok(()));
+
+        let mut auto_device = valid_spec();
+        auto_device.sidecars[0].overlay_device = Some("auto".into());
+        assert_eq!(validate(&auto_device), Ok(()));
+    }
+
+    #[test]
+    fn decodes_legacy_and_explicit_overlay_devices() {
+        for version in [2, 3] {
+            for device in [None, Some("/dev/vda"), Some("/dev/vdb"), Some("auto")] {
+                let mut spec = serde_json::json!({
+                    "version": version, "main": [],
+                    "sidecars": [{"name":"proxy","kind":"service","rootfs":"/mnt/proxy","command":["/bin/proxy"]}]
+                });
+                if let Some(value) = device {
+                    spec["sidecars"][0]["overlay_device"] = value.into();
+                }
+                let decoded = decode(&STANDARD.encode(spec.to_string())).unwrap();
+                assert_eq!(decoded.sidecars[0].overlay_device.as_deref(), device);
+            }
+        }
     }
 
     #[test]

@@ -70,14 +70,25 @@ launcher 只能作为容器 PID 1 使用。不要从 Shell 或其他辅助进程
 
 ## 4. sandrun 挂载失败
 
+### `overlay_device_discover_failed`
+
+`--overlay-device auto` 未能从 `/proc/self/mountinfo` 确认
+业务 sandbox 的可写 `ext4`/`xfs` 系统盘。检查根挂载是否只读、设备是否可见以及 `/sys/dev/block/<主设备号>:<次设备号>/ro` 是否为 0。自动识别失败时不会尝试使用其他数据盘。
+
+### 自动选盘时读取盘头失败
+
+- `overlay_device_open_failed` 表示设备打开失败，请检查设备节点和权限。
+- `overlay_device_read_failed` 表示读取失败，请结合系统错误码排查 I/O 错误或短读。
+- `overlay_device_filesystem_unsupported` 表示文件系统签名未知或冲突。
+
 ### `overlay_device_resolve_failed`
 
-`--overlay-device` 路径不存在。SDK 默认使用 `/dev/vdb`；如果业务 sandbox 系统盘
-位于其他设备，应通过 `Process.OverlayDevice` 显式覆盖。
+显式指定的 `--overlay-device` 路径不存在。默认推荐使用 `"auto"` 自动发现；若需手动
+覆盖，应以业务 sandbox 实际系统盘路径为准。
 
 ### `overlay device is not a block device`
 
-传入了普通文件或目录。该参数必须指向 ext4 Block Device。
+传入了普通文件或目录。显式路径必须指向 ext4 块设备，或使用 `"auto"`。
 
 ### `overlay_device_mount_failed`
 
@@ -85,7 +96,7 @@ launcher 只能作为容器 PID 1 使用。不要从 Shell 或其他辅助进程
 
 - campd/sandrun 不是 root；
 - 缺少 `CAP_SYS_ADMIN`；
-- 设备不是 ext4；
+- 设备不是可写的 `ext4`/`xfs`（例如误指向只读 EROFS Image Volume）；
 - 设备不可见或被平台限制。
 
 ### `overlay_mount_failed: Invalid argument`

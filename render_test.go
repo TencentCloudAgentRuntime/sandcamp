@@ -222,6 +222,7 @@ func TestRenderStartOmitsPortsWhenNothingIsExposed(t *testing.T) {
 func TestRenderStartEncodesExplicitOverlayDevice(t *testing.T) {
 	spec := referenceSpec()
 	spec.Sidecars[0].OverlayDevice = "/dev/vda"
+	spec.Sidecars[1].OverlayDevice = "auto"
 	configuration, err := RenderStart(referenceImages(), spec)
 	if err != nil {
 		t.Fatal(err)
@@ -230,7 +231,17 @@ func TestRenderStartEncodesExplicitOverlayDevice(t *testing.T) {
 	if got := decoded.Sidecars[0].OverlayDevice; got != "/dev/vda" {
 		t.Fatalf("overlay device = %q, want /dev/vda", got)
 	}
-	if got := decoded.Sidecars[1].OverlayDevice; got != "/dev/vdb" {
+	if got := decoded.Sidecars[1].OverlayDevice; got != "auto" {
+		t.Fatalf("explicit auto overlay device = %q, want auto", got)
+	}
+
+	defaultSpec := referenceSpec()
+	defaultCfg, err := RenderStart(referenceImages(), defaultSpec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defaultDecoded, _ := decodeRuntimeSpec(t, defaultCfg)
+	if got := defaultDecoded.Sidecars[0].OverlayDevice; got != "/dev/vdb" {
 		t.Fatalf("default overlay device = %q, want /dev/vdb", got)
 	}
 }
